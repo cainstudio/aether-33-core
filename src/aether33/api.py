@@ -25,7 +25,7 @@ def create_app(engine: Optional[Aether33Engine] = None) -> FastAPI:
     eng = engine or Aether33Engine(cfg)
     app = FastAPI(
         title="AETHER-33 Core",
-        version="0.1.0",
+        version="0.2.0",
         description="Governed AI agent memory. Memory is evidence, never permission.",
     )
     app.state.engine = eng
@@ -51,7 +51,7 @@ def create_app(engine: Optional[Aether33Engine] = None) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"ok": True, "service": "aether-33-core", "version": "0.1.0", "authority_effect": "none", "grants_authority": False}
+        return {"ok": True, "service": "aether-33-core", "version": "0.2.0", "authority_effect": "none", "grants_authority": False}
 
     @app.get("/v1/invariants")
     @app.get("/aether33/api/invariants")
@@ -127,9 +127,14 @@ def create_app(engine: Optional[Aether33Engine] = None) -> FastAPI:
 
     @app.get("/v1/export")
     @app.get("/aether33/api/export")
-    def export(x_aether_tenant: Optional[str] = Header(default=None), x_cain_visitor: Optional[str] = Header(default=None)):
+    def export(format: Optional[str] = None, x_aether_tenant: Optional[str] = Header(default=None), x_cain_visitor: Optional[str] = Header(default=None)):
         t = _tenant(x_aether_tenant, x_cain_visitor)
-        return eng.export_tenant(t)
+        exp = eng.export_tenant(t)
+        if format == 'siem':
+            return [{"ts": e.get('at'), "event_type":"aether33.memory.event", "tenant": exp.get('tenant'), "action": e.get('action'), "memory_id": e.get('memory_id'), "entry_hash": e.get('entry_hash')} for e in (exp.get('chain') or {}).get('entries',[])]
+        if format == 'otel':
+            return [{"name":"aether33.memory.event","attributes":{"aether33.action":e.get('action'),"aether33.memory_id":e.get('memory_id'),"aether33.entry_hash":e.get('entry_hash')}} for e in (exp.get('chain') or {}).get('entries',[])]
+        return exp
 
     @app.post("/v1/import")
     def import_memories(body: Dict[str, Any], x_aether_tenant: Optional[str] = Header(default=None), x_cain_visitor: Optional[str] = Header(default=None)):

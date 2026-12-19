@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aether33"
-version = "0.1.0"
+version = "0.2.0"
 description = "AETHER-33: governed AI agent memory. Memory is evidence, never permission."
 readme = "README.md"
 requires-python = ">=3.10"
