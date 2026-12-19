@@ -1,0 +1,13 @@
+services:
+  aether33:
+    build: .
+    ports:
+      - "8333:8333"
+    environment:
+      AETHER33_DB_PATH: /data/aether33.db
+      AETHER33_SIGNING_KEY_PATH: /data/aether33.signing_key
+      AETHER33_REVIEWER_SECRET: ${AETHER33_REVIEWER_SECRET:-change-me-local-only}
+    volumes:
+      - aether33_data:/data
+volumes:
+  aether33_data:

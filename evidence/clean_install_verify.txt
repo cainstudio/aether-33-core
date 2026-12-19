@@ -1,0 +1,4 @@
+VALID   2 chain entries from genesis, head f0ffa7cf3ddf0b8f...
+VALID   2 memories, all written in the chain, none claims authority, forgotten ones are empty
+VALID   signed by the key you pinned, exported 2026-12-19T15:43:52Z
+RESULT: this is the tenant's memory exactly as exported

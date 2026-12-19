@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Compile
+        run: python -m py_compile $(find src -name '*.py') verifiers/aether33_export_verify.py
+      - name: Tests
+        run: PYTHONPATH=src pytest -v
+      - name: CLI smoke
+        run: |
+          aether33 --db /tmp/ci.db init
+          aether33 --db /tmp/ci.db write --tenant ci --text "hello" --tag test
+          aether33 --db /tmp/ci.db search --tenant ci --query hello
+          aether33 --db /tmp/ci.db export --tenant ci --out /tmp/export.json
+          python3 verifiers/aether33_export_verify.py /tmp/export.json --pinned-pub "$(python3 -c "import json; print(json.load(open('/tmp/export.json'))['public_key_b64'])")"
+      - name: Build package
+        run: python -m build
+      - name: Verify package contents
+        run: |
+          python -m pip install twine
+          twine check dist/*
