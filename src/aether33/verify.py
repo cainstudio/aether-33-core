@@ -17,7 +17,9 @@ def entry_hash(prev: str, payload_sha: str, owner: str, memory_id: str, action: 
     return hashlib.sha256("|".join((prev, payload_sha, owner, memory_id, action, "%.6f" % float(at))).encode("utf-8")).hexdigest()
 
 
-def verify_export(d: Dict[str, Any], *, pinned_pub: str, expected_head: Optional[str] = None) -> Dict[str, Any]:
+def verify_export(d: Dict[str, Any], *, pinned_pub: str, expected_head: Optional[str] = None, allow_unpinned_head: bool = False) -> Dict[str, Any]:
+    """A signature cannot show that an export is the newest one. Pass the head you recorded, or say plainly that you accept
+    not knowing (allow_unpinned_head=True); the result then reports freshness NOT CHECKED."""
     problems: List[str] = []
     if not isinstance(d, dict) or d.get("schema") != SCHEMA:
         return {"valid": False, "problems": ["not an AETHER-33 export (schema %r)" % (d.get("schema") if isinstance(d, dict) else None)]}
@@ -51,6 +53,8 @@ def verify_export(d: Dict[str, Any], *, pinned_pub: str, expected_head: Optional
         prev = e.get("entry_hash", prev)
     if chain.get("head") != prev:
         problems.append("the export's head is not the last chain entry")
+    if not expected_head and not allow_unpinned_head:
+        problems.append("no expected head given: an older signed export cannot be ruled out")
     if expected_head and prev != expected_head:
         problems.append("chain head differs from the head you recorded (entries removed or replaced)")
 
@@ -77,6 +81,7 @@ def verify_export(d: Dict[str, Any], *, pinned_pub: str, expected_head: Optional
     return {
         "valid": len(problems) == 0,
         "problems": problems,
+        "freshness": "MATCHES EXPECTED HEAD" if expected_head and prev == expected_head else "NOT CHECKED" if not expected_head else "FAILED",
         "memories": len(d.get("memories") or []),
         "chain_entries": len((d.get("chain") or {}).get("entries") or []),
         "head": (d.get("chain") or {}).get("head"),
@@ -84,6 +89,6 @@ def verify_export(d: Dict[str, Any], *, pinned_pub: str, expected_head: Optional
     }
 
 
-def verify_export_file(path: str, *, pinned_pub: str, expected_head: Optional[str] = None) -> Dict[str, Any]:
+def verify_export_file(path: str, *, pinned_pub: str, expected_head: Optional[str] = None, allow_unpinned_head: bool = False) -> Dict[str, Any]:
     d = json.load(open(path, "r", encoding="utf-8"))
-    return verify_export(d, pinned_pub=pinned_pub, expected_head=expected_head)
+    return verify_export(d, pinned_pub=pinned_pub, expected_head=expected_head, allow_unpinned_head=allow_unpinned_head)

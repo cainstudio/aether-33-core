@@ -152,10 +152,9 @@ class Aether33Engine:
     def _validate_tenant(self, tenant: str) -> str:
         if not isinstance(tenant, str) or not tenant.strip():
             raise ValidationError("tenant is required")
-        tenant = tenant.strip()
         if len(tenant) > 128:
             raise ValidationError("tenant too long")
-        if not all(c.isalnum() or c in "-_." for c in tenant):
+        if not all((c.isascii() and c.isalnum()) or c in "-_." for c in tenant):  # exact: no trimming, no look-alikes
             raise ValidationError("tenant contains unsupported characters")
         return tenant
 

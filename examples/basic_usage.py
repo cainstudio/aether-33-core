@@ -23,4 +23,4 @@ print("INJECTION status:", bad["status"], bad["quarantine_reason"])
 # Export + verify
 export = eng.export_tenant("tenant-demo")
 from aether33.verify import verify_export
-print("EXPORT valid:", verify_export(export, pinned_pub=export["public_key_b64"])["valid"])
+print("EXPORT valid:", verify_export(export, pinned_pub=export["public_key_b64"], expected_head=export["chain"]["head"])["valid"])

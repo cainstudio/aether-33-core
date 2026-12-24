@@ -76,7 +76,7 @@ def cmd_export(args: argparse.Namespace) -> None:
 def cmd_verify(args: argparse.Namespace) -> None:
     # delegate to standalone verifier logic
     from .verify import verify_export_file
-    result = verify_export_file(args.export, pinned_pub=args.pinned_pub, expected_head=args.expected_head)
+    result = verify_export_file(args.export, pinned_pub=args.pinned_pub, expected_head=args.expected_head, allow_unpinned_head=args.allow_unpinned_head)
     _print(result)
     if not result["valid"]:
         sys.exit(1)
@@ -94,6 +94,9 @@ def cmd_serve(args: argparse.Namespace) -> None:
         signing_key_path=args.signing_key_path,
         reviewer_secret=args.reviewer_secret or os.environ.get("AETHER33_REVIEWER_SECRET"),
     )
+    cfg.tenant_token_sha256 = Aether33Config.from_env().tenant_token_sha256
+    if not cfg.tenant_token_sha256:
+        print("no tenant tokens set (AETHER33_TENANT_TOKENS_SHA256): every tenant request will be refused", file=sys.stderr)
     eng = Aether33Engine(cfg)
     app = create_app(eng)
     uvicorn.run(app, host=args.host, port=args.port)
@@ -161,7 +164,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("verify", help="Verify an export file")
     s.add_argument("export")
     s.add_argument("--pinned-pub", required=True)
-    s.add_argument("--expected-head")
+    s.add_argument("--expected-head", help="chain head you recorded earlier; needed to rule out an older export")
+    s.add_argument("--allow-unpinned-head", action="store_true", help="accept that freshness is not checked")
     s.set_defaults(func=cmd_verify)
 
     s = sub.add_parser("import", help="Import memories from JSON")

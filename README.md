@@ -85,7 +85,7 @@ assert q["status"] == "quarantined"
 # export + verify
 export = eng.export_tenant("tenant-a")
 from aether33.verify import verify_export
-assert verify_export(export, pinned_pub=export["public_key_b64"])["valid"]
+assert verify_export(export, pinned_pub=export["public_key_b64"], expected_head=export["chain"]["head"])["valid"]
 ```
 
 ## REST API
@@ -97,7 +97,11 @@ pip install -e ".[api]"
 AETHER33_DB_PATH=./aether33.db AETHER33_REVIEWER_SECRET=change-me aether33 serve --host 127.0.0.1 --port 8333
 ```
 
-Auth model (local core): tenant is supplied by `X-Aether-Tenant` header (or `X-CAIN-Visitor` for compatibility). This is an isolation boundary for the local engine; deploy behind real authentication in production.
+Sign-in for the REST API: send `X-Aether-Tenant` (or `X-CAIN-Visitor`) and `Authorization: Bearer <that tenant's token>`. The server holds only SHA-256 hashes of the tokens:
+```bash
+export AETHER33_TENANT_TOKENS_SHA256='{"acme":"<sha256 hex of the token>"}'
+```
+A tenant without a listed token is refused. The Python engine and the command line do not sign anyone in: whoever can open the database file can read every tenant.
 
 Endpoints:
 

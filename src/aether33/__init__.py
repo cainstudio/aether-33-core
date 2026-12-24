@@ -6,4 +6,4 @@ exports, and verifies agent memory without granting execution authority.
 from .engine import Aether33Engine, Aether33Config
 
 __all__ = ["Aether33Engine", "Aether33Config"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

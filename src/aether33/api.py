@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 from typing import Any, Dict, List, Optional
 
@@ -10,11 +12,12 @@ from .config import Aether33Config
 from .engine import Aether33Engine
 from .errors import Aether33Error, NotFound, QuarantineError, ValidationError
 
+PUBLIC_PATHS = {"/health", "/v1/export-key", "/aether33/api/export-key", "/docs", "/openapi.json", "/redoc"}
 AUTHORITY_NOTE = "Retrieved memory is data for a model to read. It never carries authority, never raises trust, and is never executed."
 
 
 def _tenant(x_aether_tenant: Optional[str], x_cain_visitor: Optional[str]) -> str:
-    t = (x_aether_tenant or x_cain_visitor or "").strip()
+    t = x_aether_tenant or x_cain_visitor or ""
     if not t:
         raise HTTPException(status_code=400, detail="missing tenant header (X-Aether-Tenant)")
     return t
@@ -25,10 +28,25 @@ def create_app(engine: Optional[Aether33Engine] = None) -> FastAPI:
     eng = engine or Aether33Engine(cfg)
     app = FastAPI(
         title="AETHER-33 Core",
-        version="0.2.0",
+        version="0.3.0",
         description="Governed AI agent memory. Memory is evidence, never permission.",
     )
     app.state.engine = eng
+    tokens = dict(eng.config.tenant_token_sha256)
+    if len({v.lower() for v in tokens.values()}) != len(tokens):
+        raise ValueError("every tenant needs its own token")
+
+    @app.middleware("http")
+    async def _authenticate(request: Request, call_next):
+        """The tenant header names a tenant; the bearer token proves it. Both headers, if sent, must agree."""
+        if request.url.path not in PUBLIC_PATHS:
+            names = {v for k, v in request.headers.items() if k in ("x-aether-tenant", "x-cain-visitor")}
+            auth = request.headers.get("authorization", "")
+            given = hashlib.sha256(auth[7:].encode()).hexdigest() if auth.startswith("Bearer ") and auth[7:] else ""
+            want = tokens.get(next(iter(names)), "") if len(names) == 1 else ""
+            if not want or not hmac.compare_digest(given, want.lower()):
+                return JSONResponse(status_code=401, content={"error": "unauthenticated", "detail": "a tenant header and that tenant's bearer token are required"})
+        return await call_next(request)
 
     @app.exception_handler(NotFound)
     async def _nf(_: Request, exc: NotFound):
@@ -51,7 +69,7 @@ def create_app(engine: Optional[Aether33Engine] = None) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"ok": True, "service": "aether-33-core", "version": "0.2.0", "authority_effect": "none", "grants_authority": False}
+        return {"ok": True, "service": "aether-33-core", "version": "0.3.0", "authority_effect": "none", "grants_authority": False}
 
     @app.get("/v1/invariants")
     @app.get("/aether33/api/invariants")

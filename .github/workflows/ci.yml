@@ -29,7 +29,10 @@ jobs:
           aether33 --db /tmp/ci.db write --tenant ci --text "hello" --tag test
           aether33 --db /tmp/ci.db search --tenant ci --query hello
           aether33 --db /tmp/ci.db export --tenant ci --out /tmp/export.json
-          python3 verifiers/aether33_export_verify.py /tmp/export.json --pinned-pub "$(python3 -c "import json; print(json.load(open('/tmp/export.json'))['public_key_b64'])")"
+          pub=$(python3 -c "import json; print(json.load(open('/tmp/export.json'))['public_key_b64'])")
+          head=$(python3 -c "import json; print(json.load(open('/tmp/export.json'))['head'])")
+          python3 verifiers/aether33_export_verify.py /tmp/export.json --pinned-pub "$pub" --expected-head "$head"
+          if python3 verifiers/aether33_export_verify.py /tmp/export.json --pinned-pub "$pub"; then echo "accepted without a head"; exit 1; fi
       - name: Build package
         run: python -m build
       - name: Verify package contents

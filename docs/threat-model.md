@@ -28,7 +28,7 @@
 | Chain truncation/reorder | prev_hash linkage and head check; expected_head option | If verifier not used, tamper unnoticed |
 | Unauthorized quarantine release | Reviewer secret required; fail closed when unset | Weak secret management |
 | Malformed input | Input validation (size, types, tags) | More fuzzing needed |
-| Replay of old export | expected_head pinning by consumer | Consumer must track heads |
+| Replay of old export | the verifier refuses unless expected_head is given or the caller accepts `NOT CHECKED` | Consumer must track heads |
 | Key rotation mistakes | New key can be configured; exports include kid/pubkey | No built-in KMS/rotation workflow |
 | Data remanence outside engine | Forget erases engine content | Backups/logs/external copies not controlled |
 

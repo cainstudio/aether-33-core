@@ -4,7 +4,7 @@ Base URL (default): `http://127.0.0.1:8333`
 
 ## Headers
 
-- `X-Aether-Tenant: <tenant-id>` (required for tenant operations)
+- `X-Aether-Tenant: <tenant-id>` and `Authorization: Bearer <token of that tenant>` (both required for tenant operations)
 - `X-CAIN-Visitor: <tenant-id>` (compat alias)
 - `X-Aether-Reviewer-Secret: <secret>` (optional alternative for release)
 

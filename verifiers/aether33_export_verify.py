@@ -31,7 +31,7 @@ def entry_hash(prev, payload_sha, owner, memory_id, action, at):
     return hashlib.sha256("|".join((prev, payload_sha, owner, memory_id, action, "%.6f" % float(at))).encode("utf-8")).hexdigest()
 
 
-def verify(d, pinned_b64, expected_head=None):
+def verify(d, pinned_b64, expected_head=None, allow_unpinned_head=False):
     problems = []
     if not isinstance(d, dict) or d.get("schema") != SCHEMA:
         return ["not an AETHER-33 export (schema %r)" % (d.get("schema") if isinstance(d, dict) else None)]
@@ -65,6 +65,8 @@ def verify(d, pinned_b64, expected_head=None):
         prev = e.get("entry_hash", prev)
     if chain.get("head") != prev:
         problems.append("the export's head is not the last chain entry")
+    if not expected_head and not allow_unpinned_head:
+        problems.append("no expected head given: an older signed export cannot be ruled out")
     if expected_head and prev != expected_head:
         problems.append("chain head differs from the head you recorded (entries removed or replaced)")
 
@@ -92,9 +94,10 @@ def main():
     ap.add_argument("export")
     ap.add_argument("--pinned-pub", required=True, help="Ed25519 public key (base64), fetched/pinned by you")
     ap.add_argument("--expected-head", help="chain head you recorded earlier")
+    ap.add_argument("--allow-unpinned-head", action="store_true", help="accept that freshness is not checked")
     args = ap.parse_args()
     d = json.load(open(args.export, "r", encoding="utf-8"))
-    problems = verify(d, args.pinned_pub, args.expected_head)
+    problems = verify(d, args.pinned_pub, args.expected_head, args.allow_unpinned_head)
     if problems:
         for p in problems:
             print("BROKEN  " + p)
@@ -104,6 +107,7 @@ def main():
     print("VALID   %d chain entries from genesis, head %s..." % (len((d.get("chain") or {}).get("entries") or []), ((d.get("chain") or {}).get("head", "")[:16])))
     print("VALID   %d memories, all written in the chain, none claims authority, forgotten ones are empty" % n)
     print("VALID   signed by the key you pinned, exported %s" % d.get("exported_at"))
+    print("FRESHNESS: %s" % ("matches the head you recorded" if args.expected_head else "NOT CHECKED, this may be an older export"))
     print("RESULT: this is the tenant's memory exactly as exported")
 
 

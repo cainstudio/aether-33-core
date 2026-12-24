@@ -151,7 +151,7 @@ def test_export_verify_and_tamper(tmp_path):
     exp = eng.export_tenant("t1")
     pub = exp["public_key_b64"]
 
-    result = verify_export(exp, pinned_pub=pub)
+    result = verify_export(exp, pinned_pub=pub, expected_head=exp["chain"]["head"])
     assert result["valid"], result["problems"]
 
     # tamper: change a field
@@ -203,3 +203,22 @@ def test_import(tmp_path):
     assert len(r["hits"]) == 1
     assert r["hits"][0]["text"] == "imported alpha zebra"
 
+
+
+def test_older_signed_export_is_refused(tmp_path):
+    eng = Aether33Engine(Aether33Config(db_path=str(tmp_path / "r.db"), signing_key_path=str(tmp_path / "rk")))
+    eng.write_memory("a", text="one"); old = eng.export_tenant("a")
+    eng.write_memory("a", text="two"); new = eng.export_tenant("a")
+    pub, head = eng.export_public_key()["public_key_b64"], new["chain"]["head"]
+    assert verify_export(new, pinned_pub=pub, expected_head=head)["valid"]
+    assert not verify_export(old, pinned_pub=pub, expected_head=head)["valid"]
+    assert not verify_export(old, pinned_pub=pub)["valid"]
+    assert verify_export(old, pinned_pub=pub, allow_unpinned_head=True)["freshness"] == "NOT CHECKED"
+
+
+def test_tenant_name_is_exact(tmp_path):
+    import pytest
+    from aether33.errors import ValidationError
+    eng = Aether33Engine(Aether33Config(db_path=str(tmp_path / "w.db"), signing_key_path=str(tmp_path / "wk")))
+    for bad in (" a", "a ", "a\n", "\uff41"):
+        with pytest.raises(ValidationError): eng.write_memory(bad, text="x")
